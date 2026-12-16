@@ -1579,12 +1579,12 @@ function dayKey(off){var d=new Date();d.setDate(d.getDate()-off);return d.getFul
 /* real visitor counter shown to parents (true numbers from stats, never invented) */
 var LIVE=null,liveAsked=false;
 function liveOn(d){return (d||D()).site.liveCount!==false}
-function liveMin(d){var n=parseInt((d||D()).site.liveMin,10);return n>=0?n:30}
+function liveMin(d){var n=parseInt((d||D()).site.liveMin,10);return n>=0?n:0}
 function loadLive(){if(liveAsked)return;liveAsked=true;
   Promise.all([db.doc('stats/d_'+today()).get(),db.doc('stats/total').get()]).then(function(r){var a=r[0].exists?r[0].data():{},b=r[1].exists?r[1].data():{};
     LIVE={t:a.v||0,all:b.v||0,tq:a.q||0,q:b.q||0};var el=document.getElementById('liveBox');if(el){var w=document.createElement('div');w.innerHTML=liveHtml(D());if(w.firstChild)el.replaceWith(w.firstChild);countUp()}}).catch(function(){LIVE={t:0,all:0}})}
 function liveHtml(d){if(me||!liveOn(d))return '';if(!LIVE){loadLive();return '<div id="liveBox"></div>'}
-  var min=liveMin(d),L=LIVE;if(L.all<min)return '<div id="liveBox"></div>';
+  var min=liveMin(d),L=LIVE;if(!L.all&&!L.t&&!L.q)return '<div id="liveBox"></div>';if(L.all<min)return '<div id="liveBox"></div>';
   var cells=[];if(L.t>=min)cells.push([L.t,'زيارة النهارده','sun']);cells.push([L.all,'إجمالي الزيارات','users']);if(L.q>=min)cells.push([L.q,'متابعة لطالب','search']);
   var st=(d.site.liveStyle||'a');
   if(st==='b'){return '<div id="liveBox" class="lv2"><div class="lv2-ic">'+ic('users',26)+'</div><div class="lv2-main"><div class="lv2-top"><span class="lv-chip"><i></i>مباشر</span></div><b class="num" data-count="'+cells[0][0]+'">'+cells[0][0]+'</b><span>'+cells[0][1]+' من أولياء الأمور</span></div><div class="lv2-side">'+cells.slice(1).map(function(c){return '<div><b class="num" data-count="'+c[0]+'">'+c[0]+'</b><small>'+c[1]+'</small></div>'}).join('')+'</div></div>'}
