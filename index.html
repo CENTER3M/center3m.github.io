@@ -2313,10 +2313,23 @@ document.addEventListener('submit',function(e){if(e.target.id==='loginForm'){e.p
   if(!trackCode){render();return}
   if(me){render();return}
   trackLoading=true;render();var code=trackCode;
-  db.collection('students').doc(code).get().then(function(snap){if(code!==trackCode)return;
+  Promise.all([db.collection('students').doc(code).get().catch(function(){return null}),metFetch(code)]).then(function(r){if(code!==trackCode)return;var snap=r[0],m=r[1];
     STATE.students=[];STATE.attendance={};STATE.exams={};
-    if(snap.exists){countVisit('q');var x=snap.data();STATE.students=[{code:code,name:x.name||'',grade:x.grade||'',group:x.group||''}];STATE.attendance[code]=x.att||{};STATE.exams[code]=x.ex||{}}
+    if(snap&&snap.exists){countVisit('q');var x=snap.data();STATE.students=[{code:code,name:x.name||'',grade:x.grade||'',group:x.group||''}];STATE.attendance[code]=x.att||{};STATE.exams[code]=x.ex||{}}
+    if(m){if(!STATE.students.length){countVisit('q');STATE.students=[{code:code,name:m.name,grade:m.grade,group:m.group}];STATE.attendance[code]={};STATE.exams[code]={}}
+      var st=STATE.students[0];st.name=m.name||st.name;st.grade=m.grade||st.grade;st.group=m.group||st.group;
+      Object.keys(m.att).forEach(function(k){STATE.attendance[code][k]=m.att[k]});Object.keys(m.ex).forEach(function(k){STATE.exams[code][k]=m.ex[k]})}
     trackLoading=false;S=clone(STATE);render();loadMedia(STATE.students[0]||null)}).catch(function(err){trackLoading=false;render();toast(fbErr(err))});}});
+/* ===== الربط مع برنامج MET: الحضور والغياب والدرجات بتيجي من البرنامج لوحدها (بالكود) ===== */
+var MET={p:'new-system-ce7d7',k:'AIzaSyCct9LYM9aNMBHo40lpgfoG5MGo63FkjaA'};
+function metVal(v){if(!v)return null;if('stringValue' in v)return v.stringValue;if('integerValue' in v)return +v.integerValue;if('doubleValue' in v)return v.doubleValue;if('booleanValue' in v)return v.booleanValue;if('nullValue' in v)return null;
+  if('mapValue' in v){var o={},f=v.mapValue.fields||{};Object.keys(f).forEach(function(k){o[k]=metVal(f[k])});return o}if('arrayValue' in v)return (v.arrayValue.values||[]).map(metVal);return null}
+function metGet(path){return fetch('https://firestore.googleapis.com/v1/projects/'+MET.p+'/databases/(default)/documents/'+path+'?key='+MET.k).then(function(r){return r.ok?r.json():null}).then(function(d){if(!d||!d.fields)return null;var o={};Object.keys(d.fields).forEach(function(k){o[k]=metVal(d.fields[k])});return o}).catch(function(){return null})}
+function metFetch(code){var c=String(code).replace(/[^0-9A-Za-z-]/g,'').slice(0,24);if(!c)return Promise.resolve(null);
+  return metGet('l_pcode/'+encodeURIComponent(c)).then(function(p){if(!p||!/^[A-Za-z0-9]{22}$/.test(p.t||''))return null;return metGet('l_parent/'+p.t)}).then(function(d){if(!d)return null;
+    var att={},ex={};(d.abs||[]).forEach(function(a){if(a&&a.d)att[a.d]='a'});(d.att||[]).forEach(function(a){if(a&&a.d)att[a.d]='p'});
+    (d.ex||[]).forEach(function(e,i){if(!e)return;ex['met'+i+'_'+(e.d||'')]={t:e.n||'امتحان',d:e.d||'',s:e.s==null||isNaN(e.s)?null:+e.s,m:e.mx||null}});
+    return {name:d.name||'',grade:d.grade||'',group:(d.groups||[]).map(function(g){return g.n}).join('، '),att:att,ex:ex}})}
 document.addEventListener('change',function(e){
   var t=e.target;
   if(t.id==='attDate'){attDate=t.value||today();render();return}
