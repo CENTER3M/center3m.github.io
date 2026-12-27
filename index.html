@@ -2318,7 +2318,7 @@ document.addEventListener('submit',function(e){if(e.target.id==='loginForm'){e.p
     if(snap&&snap.exists){countVisit('q');var x=snap.data();STATE.students=[{code:code,name:x.name||'',grade:x.grade||'',group:x.group||''}];STATE.attendance[code]=x.att||{};STATE.exams[code]=x.ex||{}}
     if(m){if(!STATE.students.length){countVisit('q');STATE.students=[{code:code,name:m.name,grade:m.grade,group:m.group}];STATE.attendance[code]={};STATE.exams[code]={}}
       var st=STATE.students[0];st.name=m.name||st.name;st.grade=m.grade||st.grade;st.group=m.group||st.group;
-      Object.keys(m.att).forEach(function(k){STATE.attendance[code][k]=m.att[k]});Object.keys(m.ex).forEach(function(k){STATE.exams[code][k]=m.ex[k]})}
+      Object.keys(m.att).forEach(function(k){var cur=STATE.attendance[code][k];if(m.att[k]==='p'||cur==null)STATE.attendance[code][k]=m.att[k]});Object.keys(m.ex).forEach(function(k){STATE.exams[code][k]=m.ex[k]})}
     trackLoading=false;S=clone(STATE);render();loadMedia(STATE.students[0]||null)}).catch(function(err){trackLoading=false;render();toast(fbErr(err))});}});
 /* ===== الربط مع برنامج MET: الحضور والغياب والدرجات بتيجي من البرنامج لوحدها (بالكود) ===== */
 var MET={p:'new-system-ce7d7',k:'AIzaSyCct9LYM9aNMBHo40lpgfoG5MGo63FkjaA'};
