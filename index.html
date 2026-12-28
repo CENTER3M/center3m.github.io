@@ -952,7 +952,7 @@ function loginView(d){
   return h;
 }
 function siteFromDoc(dd,st){if(!dd)return;if(dd.mediaIdx)st.mediaIdx=dd.mediaIdx;if(dd.revIdx)st.revIdx=dd.revIdx;if(dd.logo)st.logo=dd.logo;if(dd.site)st.site=dd.site;if(dd.grades)st.grades=dd.grades;if(dd.delPin)st.delPin=dd.delPin}
-function applySettings(qs,st){var media=[],revi=[];qs.forEach(function(doc){var x=doc.data();if(doc.id==='site')siteFromDoc(x,st);else if(doc.id.indexOf('img_')===0&&x&&x.data){media.push({id:doc.id.slice(4),caption:x.caption||'',stage:x.stage||'',data:x.data,order:x.order||0})}else if(doc.id.indexOf('rev_')===0&&x&&x.img){revi.push({id:doc.id.slice(4),stage:x.stage||'',img:x.img,ts:x.ts||0})}});st.media=media;st.revi=revi}
+function applySettings(qs,st){var media=[],revi=[];qs.forEach(function(doc){var x=doc.data();if(doc.id==='site')siteFromDoc(x,st);else if(doc.id.indexOf('img_')===0&&x&&x.data){media.push({id:doc.id.slice(4),caption:x.caption||'',stage:x.stage||'',data:x.data,order:x.order||0})}else if(doc.id.indexOf('rev_')===0&&x&&x.img){revi.push({id:doc.id.slice(4),stage:x.stage||'',img:x.img,ts:x.ts||0})}});st.media=media;revi.forEach(function(r){var m=(st.revIdx||[]).find(function(x){return x.id===r.id});r.show=m?(m.show!==false):true});st.revi=revi}
 function loadAll(){
   var q=[db.collection('settings').get(),db.collection('students').get(),db.collection('uploads').orderBy('ts','desc').limit(50).get()];
   if(me.role==='admin'){q.push(db.collection('users').get());loadStats()}
@@ -1614,7 +1614,7 @@ function savesHtml(){var h='<div class="opt-box"><div class="row" style="justify
     h+='</div>'}
   return h+'</div>'}
 var revOpen=false,revBusy=false,revErr='';
-function revItems(d){return (d.revIdx&&d.revIdx.length)?d.revIdx:(d.revi||[]);}
+function revItems(d){return ((d.revIdx&&d.revIdx.length)?d.revIdx:(d.revi||[])).filter(function(r){return r.show!==false});}
 function countDl(id){try{if(localStorage.getItem('c3m_staff'))return}catch(x){}
   try{var inc=firebase.firestore.FieldValue.increment(1),o={dl:inc};o['dl_'+id]=inc;var b=db.batch();b.set(db.doc('stats/total'),o,{merge:true});b.set(db.doc('stats/d_'+today()),o,{merge:true});b.commit().catch(function(){})}catch(x){}}
 var REVCACHE={},revLoading={},revIsIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -1639,7 +1639,7 @@ function pRevision(){S.revi=S.revi||[];var rv=S.revi;if(!STATS&&!statsErr)loadSt
   if(revErr)h+='<div class="msg err">'+esc(revErr)+'</div>';
   h+='<h3>الجداول المرفوعة ('+rv.length+')</h3>';
   if(!rv.length)h+='<div class="empty">لسه مفيش جداول مراجعة. اختار المرحلة وارفع صورة الجدول.</div>';
-  else h+='<div class="media-admin">'+rv.map(function(r){var dl=STATS?(STATS.total['dl_'+r.id]||0):null;return '<div class="mi"><img src="'+r.img+'" alt=""><div class="field" style="margin-top:6px"><b>'+esc(r.stage||'كل المراحل')+'</b></div><div class="hint">'+(dl===null?'…':('اتحمّل '+dl+' مرة'))+'</div><button class="btn danger sm" data-rmrev="'+esc(r.id)+'">'+ic('trash',14)+' حذف</button></div>'}).join('')+'</div>';
+  else h+='<div class="media-admin">'+rv.map(function(r){var dl=STATS?(STATS.total['dl_'+r.id]||0):null;var vis=r.show!==false;return '<div class="mi"><img src="'+r.img+'" alt=""'+(vis?'':' style="opacity:.5"')+'><div class="field" style="margin-top:6px"><b>'+esc(r.stage||'كل المراحل')+'</b></div><div class="hint">الحالة: <b style="color:'+(vis?'#1B7F4B':'#C2413A')+'">'+(vis?'ظاهر لأولياء الأمور':'مخفي')+'</b></div><div class="hint">'+(dl===null?'…':('اتحمّل '+dl+' مرة'))+'</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn sm" data-togrev="'+esc(r.id)+'">'+(vis?'🙈 إخفاء':'👁️ إظهار')+'</button><button class="btn danger sm" data-rmrev="'+esc(r.id)+'">'+ic('trash',14)+' حذف</button></div></div>'}).join('')+'</div>';
   return h;}
 function pStats(){
   var h='<h3>'+ic('chart',18)+' عدد الزيارات</h3><p class="hint">الصفحة دي بتظهرلك إنت بس (الأدمن). الزيارة بتتحسب مرة واحدة لكل ولي أمر لما يفتح الموقع، والبحث بيتحسب لما يدوّر على كود طالب موجود. زياراتك إنت والموظفين مش بتتحسب.</p>'+liveSet();
@@ -2225,6 +2225,7 @@ document.addEventListener('click',function(e){
   if(t.dataset.mark){var code=t.dataset.mark,st=t.dataset.st;S.attendance[code]=S.attendance[code]||{};var cur=S.attendance[code][attDate];var cs=cur?(typeof cur==='string'?cur:cur.s):'';
     if(cs===st)delete S.attendance[code][attDate];else S.attendance[code][attDate]={s:st,n:cur&&typeof cur!=='string'?(cur.n||''):''};markDirty();render();return}
   if(t.dataset.img){imgOpen=t.dataset.img;render();return}
+  if(t.dataset.togrev){var rr=(S.revi||[]).find(function(x){return x.id===t.dataset.togrev});if(rr){rr.show=(rr.show===false);markDirty();render();toast(rr.show?'الجدول هيظهر لأولياء الأمور — دوس حفظ':'الجدول هيتخفى — دوس حفظ')}return}
   if(t.dataset.rmrev){S.revi=(S.revi||[]).filter(function(r){return r.id!==t.dataset.rmrev});markDirty();render();return}
   if(t.dataset.revdl){var rid=t.dataset.revdl;var ri=((S.revIdx&&S.revIdx.length?S.revIdx:(STATE.revIdx||[]))||[]).find(function(x){return x.id===rid});var stage=ri?ri.stage:'';var fn='جدول المراجعة'+(stage?' - '+stage:'')+'.jpg';var img=revImgLocal(rid);if(img){revSave(img,fn,stage);countDl(rid);toast(revIsIOS?'اضغط «حفظ الصورة» لحفظ الجدول':'بيتم تحميل الجدول…')}else{toast('جاري تجهيز الجدول…');db.doc('settings/rev_'+rid).get().then(function(sn){if(sn.exists&&sn.data().img){REVCACHE[rid]=sn.data().img;revSave(sn.data().img,fn,stage);countDl(rid);}else{toast('الجدول مش متاح دلوقتي')}}).catch(function(){toast('حصلت مشكلة في تحميل الجدول')})}return}
   if(t.dataset.rmmed){S.media=(S.media||[]).filter(function(m){return m.id!==t.dataset.rmmed});markDirty();render();return}
@@ -2441,7 +2442,7 @@ function studentDoc(st,code){var s=(st.students||[]).find(function(x){return Str
   var o={code:String(s.code),name:s.name||'',grade:s.grade||'',group:s.group||'',phone:s.phone||'',att:(st.attendance||{})[s.code]||{}};var ex=(st.exams||{})[s.code];if(ex&&Object.keys(ex).length)o.ex=ex;return o}
 function pruneEmpty(v){if(Array.isArray(v))return v.map(pruneEmpty);if(v&&typeof v==='object'){var o={};Object.keys(v).forEach(function(k){var x=pruneEmpty(v[k]);if(Array.isArray(x)&&!x.length)return;if(x&&typeof x==='object'&&!Array.isArray(x)&&!Object.keys(x).length)return;o[k]=x});return o}return v}
 function siteChanged(){return stable(pruneEmpty(siteDoc(S)))!==stable(pruneEmpty(siteDoc(STATE)))}
-function siteDoc(st){return {logo:st.logo||'',site:st.site||{},grades:st.grades||[],delPin:st.delPin||'',mediaIdx:(st.media||[]).map(function(m){return {id:m.id,stage:m.stage||'',caption:m.caption||'',order:m.order||0}}),revIdx:(st.revi||[]).map(function(r){return {id:r.id,stage:r.stage||'',ts:r.ts||0}})}}
+function siteDoc(st){return {logo:st.logo||'',site:st.site||{},grades:st.grades||[],delPin:st.delPin||'',mediaIdx:(st.media||[]).map(function(m){return {id:m.id,stage:m.stage||'',caption:m.caption||'',order:m.order||0}}),revIdx:(st.revi||[]).map(function(r){return {id:r.id,stage:r.stage||'',ts:r.ts||0,show:r.show!==false}})}}
 function userDoc(u){return {name:u.name||'',u:u.u,role:u.role||'staff',perms:u.perms||[],active:u.active!==false}}
 function save(){
   if(!me){toast('لازم تدخل الأول');return}
@@ -2450,7 +2451,7 @@ function save(){
   if(siteChanged()&&canSiteEdit())ops.push(function(b){b.set(db.doc('settings/site'),siteDoc(S))});
   (S.media||[]).forEach(function(m){var o=(STATE.media||[]).find(function(x){return x.id===m.id});if(!o||stable(o)!==stable(m)){var f=function(b){b.set(db.doc('settings/img_'+m.id),{caption:m.caption||'',stage:m.stage||'',data:m.data,order:m.order||0})};f.big=true;ops.push(f)}});
   (STATE.media||[]).forEach(function(o){if(!(S.media||[]).some(function(m){return m.id===o.id}))ops.push(function(b){b.delete(db.doc('settings/img_'+o.id))})});
-  (S.revi||[]).forEach(function(r){var o=(STATE.revi||[]).find(function(x){return x.id===r.id});if(!o||stable(o)!==stable(r)){var f=function(b){b.set(db.doc('settings/rev_'+r.id),{stage:r.stage||'',img:r.img,ts:r.ts||0})};f.big=true;ops.push(f)}});
+  (S.revi||[]).forEach(function(r){var o=(STATE.revi||[]).find(function(x){return x.id===r.id});if(!o||o.img!==r.img||o.stage!==r.stage){var f=function(b){b.set(db.doc('settings/rev_'+r.id),{stage:r.stage||'',img:r.img,ts:r.ts||0})};f.big=true;ops.push(f)}});
   (STATE.revi||[]).forEach(function(o){if(!(S.revi||[]).some(function(r){return r.id===o.id}))ops.push(function(b){b.delete(db.doc('settings/rev_'+o.id))})});
   var codes={};(S.students||[]).concat(STATE.students||[]).forEach(function(s){codes[String(s.code)]=1});
   Object.keys(codes).forEach(function(c){var a=studentDoc(S,c),b0=studentDoc(STATE,c);
