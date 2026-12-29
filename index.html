@@ -1571,9 +1571,9 @@ function countVisit(kind){
     b.set(db.doc('stats/total'),o,{merge:true});b.set(db.doc('stats/d_'+today()),o,{merge:true});b.commit().catch(function(){})}catch(x){}
 }
 function loadStats(){
-  return db.collection('stats').get().then(function(qs){var st={total:{v:0,q:0},days:{}};
-    qs.forEach(function(d){var x=d.data()||{};if(d.id==='total')st.total=Object.assign({v:0,q:0},x);else if(/^d_/.test(d.id))st.days[d.id.slice(2)]={v:x.v||0,q:x.q||0}});
-    STATS=st;statsErr='';if(adminTab==='stats')render()}).catch(function(e){statsErr=e&&e.code==='permission-denied'?'rules':'err';if(adminTab==='stats')render()});
+  return db.collection('stats').get().then(function(qs){var st={total:{v:0,q:0},days:{},dl:{},dlTotal:0};
+    qs.forEach(function(d){var x=d.data()||{};if(d.id==='total')st.total=Object.assign({v:0,q:0},x);else if(d.id==='dl_total')st.dlTotal=x.n||0;else if(/^dl_/.test(d.id))st.dl[d.id.slice(3)]=x.n||0;else if(/^d_/.test(d.id))st.days[d.id.slice(2)]={v:x.v||0,q:x.q||0}});
+    STATS=st;statsErr='';if(adminTab==='stats'||adminTab==='revision')render()}).catch(function(e){statsErr=e&&e.code==='permission-denied'?'rules':'err';if(adminTab==='stats'||adminTab==='revision')render()});
 }
 function dayKey(off){var d=new Date();d.setDate(d.getDate()-off);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
 /* real visitor counter shown to parents (true numbers from stats, never invented) */
@@ -1616,7 +1616,7 @@ function savesHtml(){var h='<div class="opt-box"><div class="row" style="justify
 var revOpen=false,revBusy=false,revErr='';
 function revItems(d){return ((d.revIdx&&d.revIdx.length)?d.revIdx:(d.revi||[])).filter(function(r){return r.show!==false});}
 function countDl(id){try{if(localStorage.getItem('c3m_staff'))return}catch(x){}
-  try{var inc=firebase.firestore.FieldValue.increment(1),o={dl:inc};o['dl_'+id]=inc;var b=db.batch();b.set(db.doc('stats/total'),o,{merge:true});b.set(db.doc('stats/d_'+today()),o,{merge:true});b.commit().catch(function(){})}catch(x){}}
+  try{var inc=firebase.firestore.FieldValue.increment(1),b=db.batch();b.set(db.doc('stats/dl_'+id),{n:inc},{merge:true});b.set(db.doc('stats/dl_total'),{n:inc},{merge:true});b.commit().catch(function(){})}catch(x){}}
 var REVCACHE={},revLoading={},revIsIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function dataURItoBlob(d){try{var p=d.split(','),mime=(p[0].match(/:(.*?);/)||[])[1]||'image/jpeg',bin=atob(p[1]),n=bin.length,u=new Uint8Array(n);for(var i=0;i<n;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:mime})}catch(e){return null}}
 function revImgLocal(id){var a=(S.revi||[]).find(function(x){return x.id===id});if(a&&a.img)return a.img;var b=(STATE.revi||[]).find(function(x){return x.id===id});if(b&&b.img)return b.img;return REVCACHE[id]||null}
@@ -1639,7 +1639,7 @@ function pRevision(){S.revi=S.revi||[];var rv=S.revi;if(!STATS&&!statsErr)loadSt
   if(revErr)h+='<div class="msg err">'+esc(revErr)+'</div>';
   h+='<h3>الجداول المرفوعة ('+rv.length+')</h3>';
   if(!rv.length)h+='<div class="empty">لسه مفيش جداول مراجعة. اختار المرحلة وارفع صورة الجدول.</div>';
-  else h+='<div class="media-admin">'+rv.map(function(r){var dl=STATS?(STATS.total['dl_'+r.id]||0):null;var vis=r.show!==false;return '<div class="mi"><img src="'+r.img+'" alt=""'+(vis?'':' style="opacity:.5"')+'><div class="field" style="margin-top:6px"><b>'+esc(r.stage||'كل المراحل')+'</b></div><div class="hint">الحالة: <b style="color:'+(vis?'#1B7F4B':'#C2413A')+'">'+(vis?'ظاهر لأولياء الأمور':'مخفي')+'</b></div><div class="hint">'+(dl===null?'…':('اتحمّل '+dl+' مرة'))+'</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn sm" data-togrev="'+esc(r.id)+'">'+(vis?'🙈 إخفاء':'👁️ إظهار')+'</button><button class="btn danger sm" data-rmrev="'+esc(r.id)+'">'+ic('trash',14)+' حذف</button></div></div>'}).join('')+'</div>';
+  else h+='<div class="media-admin">'+rv.map(function(r){var dl=STATS?(((STATS.dl||{})[r.id])||0):null;var vis=r.show!==false;return '<div class="mi"><img src="'+r.img+'" alt=""'+(vis?'':' style="opacity:.5"')+'><div class="field" style="margin-top:6px"><b>'+esc(r.stage||'كل المراحل')+'</b></div><div class="hint">الحالة: <b style="color:'+(vis?'#1B7F4B':'#C2413A')+'">'+(vis?'ظاهر لأولياء الأمور':'مخفي')+'</b></div><div class="hint">'+(dl===null?'…':('اتحمّل '+dl+' مرة'))+'</div><div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="btn sm" data-togrev="'+esc(r.id)+'">'+(vis?'🙈 إخفاء':'👁️ إظهار')+'</button><button class="btn danger sm" data-rmrev="'+esc(r.id)+'">'+ic('trash',14)+' حذف</button></div></div>'}).join('')+'</div>';
   return h;}
 function pStats(){
   var h='<h3>'+ic('chart',18)+' عدد الزيارات</h3><p class="hint">الصفحة دي بتظهرلك إنت بس (الأدمن). الزيارة بتتحسب مرة واحدة لكل ولي أمر لما يفتح الموقع، والبحث بيتحسب لما يدوّر على كود طالب موجود. زياراتك إنت والموظفين مش بتتحسب.</p>'+liveSet();
@@ -1648,7 +1648,7 @@ function pStats(){
   if(!STATS)return h+'<div class="msg info">جاري تحميل الأرقام…</div>';
   var sum=function(n,k){var t=0;for(var i=0;i<n;i++){var d=STATS.days[dayKey(i)];if(d)t+=d[k]||0}return t};
   var td=STATS.days[dayKey(0)]||{v:0,q:0},yd=STATS.days[dayKey(1)]||{v:0,q:0};
-  h+='<div class="tiles num" style="margin-top:0"><div class="tile"><small>النهارده</small><b>'+td.v+'</b></div><div class="tile"><small>امبارح</small><b>'+yd.v+'</b></div><div class="tile"><small>آخر 7 أيام</small><b>'+sum(7,'v')+'</b></div><div class="tile"><small>آخر 30 يوم</small><b>'+sum(30,'v')+'</b></div><div class="tile"><small>الإجمالي من البداية</small><b>'+STATS.total.v+'</b></div><div class="tile p"><small>بحث عن طلاب (الإجمالي)</small><b>'+STATS.total.q+'</b></div><div class="tile"><small>تحميل جدول المراجعة</small><b>'+(STATS.total.dl||0)+'</b></div></div>';
+  h+='<div class="tiles num" style="margin-top:0"><div class="tile"><small>النهارده</small><b>'+td.v+'</b></div><div class="tile"><small>امبارح</small><b>'+yd.v+'</b></div><div class="tile"><small>آخر 7 أيام</small><b>'+sum(7,'v')+'</b></div><div class="tile"><small>آخر 30 يوم</small><b>'+sum(30,'v')+'</b></div><div class="tile"><small>الإجمالي من البداية</small><b>'+STATS.total.v+'</b></div><div class="tile p"><small>بحث عن طلاب (الإجمالي)</small><b>'+STATS.total.q+'</b></div><div class="tile"><small>تحميل جدول المراجعة</small><b>'+(STATS.dlTotal||0)+'</b></div></div>';
   var rows=[],mx=1;for(var i=13;i>=0;i--){var k=dayKey(i),d=STATS.days[k]||{v:0,q:0};rows.push([k,d]);if(d.v>mx)mx=d.v}
   h+=savesHtml();
   h+='<h3>آخر 14 يوم</h3><div class="vchart">';
